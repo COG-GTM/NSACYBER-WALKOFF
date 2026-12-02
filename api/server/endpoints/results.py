@@ -6,6 +6,7 @@ import traceback
 import jsonpatch
 import pymongo
 from fastapi import APIRouter
+from pydantic import ValidationError
 
 from api.server.db.mongo import mongo
 from api.server.db.workflowresults import WorkflowStatus, UpdateMessage, NodeStatus
@@ -36,7 +37,10 @@ async def apply_node_patches(wfq_col, message: UpdateMessage):
         if not match or patch.get("op") not in ("add", "replace") or "value" not in patch:
             return None
         field = f"node_statuses.{match.group(1)}"
-        updates[field] = dict(NodeStatus(**patch["value"]))
+        try:
+            updates[field] = dict(NodeStatus(**patch["value"]))
+        except ValidationError:
+            return None
         if patch["op"] == "replace":
             query[field] = {"$exists": True}
 
